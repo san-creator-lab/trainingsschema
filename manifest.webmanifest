@@ -1,0 +1,32 @@
+{
+  "name": "Trainingsschema Sander",
+  "short_name": "Training",
+  "description": "Persoonlijk A/B-split trainingsschema met logboek, PR's, voortgangsgrafieken en slimme rusttimer.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F9F4F2",
+  "theme_color": "#F9F4F2",
+  "lang": "nl",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
