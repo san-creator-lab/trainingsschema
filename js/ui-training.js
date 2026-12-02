@@ -4,6 +4,19 @@ import { restTimer } from './timer.js';
 
 const TICK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
+const DUMBBELL_HERO_SVG = `
+  <svg class="hero-art" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="20" class="hero-art-bg"/>
+    <g transform="translate(32 32) rotate(-32)" fill="#FFFFFF">
+      <rect x="-14" y="-2.5" width="28" height="5" rx="2.5"/>
+      <rect x="-17" y="-10" width="6" height="20" rx="2.8"/>
+      <rect x="-23.5" y="-7" width="5" height="14" rx="2.4" opacity="0.9"/>
+      <rect x="11" y="-10" width="6" height="20" rx="2.8"/>
+      <rect x="18.5" y="-7" width="5" height="14" rx="2.4" opacity="0.9"/>
+    </g>
+  </svg>
+`;
+
 export function getWeekDates() {
   const now = new Date();
   const di = (now.getDay() + 6) % 7;
@@ -42,15 +55,23 @@ function rowCount(e, last) {
   return last ? Math.max(e.s, last.sets.length) : e.s;
 }
 
-function countCheckedSets(type) {
+function getSessionProgress(type) {
+  let done = 0;
   let total = 0;
   for (const e of store.getPlan(type)) {
+    const last = store.lastEntry(e.id);
+    const n = rowCount(e, last);
+    total += n;
     const d = store.draft[e.id];
     if (d && Array.isArray(d.rows)) {
-      total += d.rows.filter(r => r && r.ok).length;
+      done += d.rows.slice(0, n).filter(r => r && r.ok).length;
     }
   }
-  return total;
+  return { done, total };
+}
+
+function countCheckedSets(type) {
+  return getSessionProgress(type).done;
 }
 
 function renderCard(e) {
@@ -61,18 +82,29 @@ function renderCard(e) {
   const reps = last ? last.sets.map(x => x[1]) : null;
   const top = last ? Math.max(...last.sets.map(x => x[0])) : null;
   const up = store.isProgressionReady(e, last);
+  const step = e.st || 2.5;
+  const nextKg = (top || 0) + step;
 
   const prevHtml = last
     ? `Vorige (${esc(fmtDate(last.d))}): <b>${esc(kgText(e, top))}</b> · ${esc(reps.join(' · '))}`
     : (e.kg != null ? `Startgewicht: <b>${esc(kgText(e, e.kg))}</b>` : 'Nog geen gewicht vastgelegd');
 
   const upBadge = up
-    ? `<span class="up">Omhoog: ${esc(kgText(e, (top || 0) + (e.st || 2.5)))}</span>`
+    ? `<button type="button" class="up up-btn" data-apply-kg="${nextKg}" title="Tik om ${esc(nl(nextKg))} kg in alle open sets in te vullen">Omhoog → ${esc(kgText(e, nextKg))}</button>`
     : '';
 
   const prBadge = prs
     ? `<span class="pr-chip" title="Persoonlijk record">PR ${esc(kgText(e, prs.maxKg))}</span>`
     : '';
+
+  let doneCount = 0;
+  let firstOpenIdx = -1;
+  for (let i = 0; i < n; i++) {
+    const ok = Boolean(d.rows[i] && d.rows[i].ok);
+    if (ok) doneCount++;
+    else if (firstOpenIdx === -1) firstOpenIdx = i;
+  }
+  const allDone = n > 0 && doneCount === n;
 
   let rowsHtml = '';
   for (let i = 0; i < n; i++) {
@@ -81,22 +113,22 @@ function renderCard(e) {
     const kv = r.kg != null ? r.kg : (ls ? nl(ls[0]) : (e.kg != null ? nl(e.kg) : ''));
     const rv = r.r != null ? r.r : (ls ? String(ls[1]) : '');
 
-    // Check of deze afgevinkte set een nieuw PR is t.o.v. historie
     const kNum = num(kv);
     const rNum = num(rv);
     const isNewPR = r.ok && prs && kNum > 0 && rNum > 0 && (
       kNum > prs.maxKg || calcE1RM(kNum, rNum) > prs.bestE1RM + 0.05
     );
+    const isNext = i === firstOpenIdx;
 
     rowsHtml += `
-      <div class="row${r.ok ? ' ok' : ''}${isNewPR ? ' new-pr' : ''}" data-i="${i}">
+      <div class="row${r.ok ? ' ok' : ''}${isNewPR ? ' new-pr' : ''}${isNext ? ' next-up' : ''}" data-i="${i}">
         <span class="sn">Set ${i + 1}${isNewPR ? '<em class="pr-star">PR</em>' : ''}</span>
         <label class="fld">
-          <input id="${esc(e.id)}-kg-${i}" inputmode="decimal" aria-label="${esc(e.n)} set ${i + 1} ${e.bw ? 'extra ' : ''}kilo" data-f="kg" value="${esc(kv)}" placeholder="${e.bw ? '0' : '–'}">
+          <input id="${esc(e.id)}-kg-${i}" inputmode="decimal" enterkeyhint="next" aria-label="${esc(e.n)} set ${i + 1} ${e.bw ? 'extra ' : ''}kilo" data-f="kg"${r.dk ? ' data-dirty="1"' : ''} value="${esc(kv)}" placeholder="${e.bw ? '0' : '–'}">
           <span>${e.bw ? '+kg' : 'kg'}</span>
         </label>
         <label class="fld">
-          <input id="${esc(e.id)}-r-${i}" inputmode="numeric" aria-label="${esc(e.n)} set ${i + 1} herhalingen" data-f="r" value="${esc(rv)}" placeholder="${e.lo}–${e.hi}">
+          <input id="${esc(e.id)}-r-${i}" inputmode="numeric" enterkeyhint="done" aria-label="${esc(e.n)} set ${i + 1} herhalingen" data-f="r"${r.dr ? ' data-dirty="1"' : ''} value="${esc(rv)}" placeholder="${e.lo}–${e.hi}">
           <span>×</span>
         </label>
         <button class="chk" type="button" aria-label="Set ${i + 1} gedaan" aria-pressed="${r.ok ? 'true' : 'false'}">${TICK_SVG}</button>
@@ -105,10 +137,13 @@ function renderCard(e) {
   }
 
   return `
-    <article class="ex" data-id="${esc(e.id)}">
+    <article class="ex${allDone ? ' ex-done' : ''}" data-id="${esc(e.id)}">
       <div class="exh">
         <h2>${esc(e.n)}</h2>
-        <span class="tgt">${e.s} × ${e.lo}–${e.hi}</span>
+        <div class="exh-badges">
+          <span class="ex-prog${allDone ? ' done' : ''}" data-prog>${allDone ? 'Klaar ✓' : `${doneCount}/${n}`}</span>
+          <span class="tgt">${e.s} × ${e.lo}–${e.hi}</span>
+        </div>
       </div>
       ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
       ${e.ss ? `<span class="ss">${esc(e.ss)}</span>` : ''}
@@ -122,6 +157,8 @@ function renderCard(e) {
         <div class="sb">
           <button class="sbt" type="button" data-a="plus" aria-label="Set toevoegen aan ${esc(e.n)}">+ Set</button>
           <button class="sbt" type="button" data-a="min" aria-label="Laatste set weghalen bij ${esc(e.n)}"${n <= 1 ? ' disabled' : ''}>− Set</button>
+          <button class="sbt sbt-step" type="button" data-nudge="${-step}" aria-label="Gewicht verlagen met ${nl(step)} kg">−${esc(nl(step))}</button>
+          <button class="sbt sbt-step" type="button" data-nudge="${step}" aria-label="Gewicht verhogen met ${nl(step)} kg">+${esc(nl(step))}</button>
         </div>
         <button class="lnk" type="button" data-a="edit">Bewerken</button>
       </div>
@@ -138,25 +175,13 @@ export function renderTrainingView(container, ctx) {
   const doneThisWeek = store.getLog().filter(s => dates.includes(s.d)).length;
   const exList = store.getPlan(curSplit);
   const totalSets = exList.reduce((sum, e) => sum + e.s, 0);
+  const sess = getSessionProgress(curSplit);
+  const sessPct = sess.total > 0 ? Math.round((sess.done / sess.total) * 100) : 0;
 
   const weekHtml = DAYS.map((day, i) => {
     const t = schedule[i] || '';
     return `<div class="day ${t}${i === di ? ' today' : ''}${doneDates.has(dates[i]) ? ' done' : ''}">${day}<b>${t || '–'}</b></div>`;
   }).join('');
-
-  const heroOrbSvg = curSplit === 'A'
-    ? `<svg class="hero-art" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="28" fill="#F47D31"/>
-        <circle cx="24" cy="28" r="2.6" fill="#2B2928"/>
-        <circle cx="40" cy="28" r="2.6" fill="#2B2928"/>
-        <path d="M22 36 Q32 43 42 36" fill="none" stroke="#2B2928" stroke-width="3" stroke-linecap="round"/>
-      </svg>`
-    : `<svg class="hero-art" viewBox="0 0 64 64" aria-hidden="true">
-        <circle cx="32" cy="32" r="28" fill="#2C6EF2"/>
-        <circle cx="24" cy="28" r="2.6" fill="#FFFFFF"/>
-        <circle cx="40" cy="28" r="2.6" fill="#FFFFFF"/>
-        <path d="M22 36 Q32 43 42 36" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
-      </svg>`;
 
   container.innerHTML = `
     <section class="hero">
@@ -164,10 +189,11 @@ export function renderTrainingView(container, ctx) {
         <div>
           <span class="hero-kicker">A/B-split · ${plannedCount}× per week</span>
           <h2>Klaar voor Training ${curSplit}?</h2>
-          <p class="hero-sub">Deze week <strong>${doneThisWeek} van ${plannedCount}</strong> trainingen afgerond</p>
+          <p class="hero-sub">Deze week <strong>${doneThisWeek} van ${plannedCount}</strong> afgerond · vandaag <strong id="sess-count">${sess.done} van ${sess.total}</strong> sets</p>
         </div>
-        ${heroOrbSvg}
+        ${DUMBBELL_HERO_SVG}
       </div>
+      <div class="sess-bar" aria-hidden="true"><div class="sess-fill" id="sess-fill" style="width:${sessPct}%"></div></div>
       <div class="week" aria-label="Weekindeling">${weekHtml}</div>
     </section>
 
@@ -185,7 +211,7 @@ export function renderTrainingView(container, ctx) {
       <span>${totalSets} werksets · ~${estimateMinutes(exList)} min</span>
     </div>
 
-    <p class="hint">Vink elke set af die je gedaan hebt. De rusttimer start automatisch en je gewichten staan de volgende keer klaar.</p>
+    <p class="hint">Tik op een veld om direct te overschrijven — Set 1 wordt automatisch overgenomen naar de volgende sets.</p>
 
     <div id="ex-list">
       ${exList.length ? exList.map(renderCard).join('') : '<p class="empty">Geen oefeningen in deze training. Voeg er hieronder een toe of bewerk je schema.</p>'}
@@ -225,21 +251,117 @@ export function renderTrainingView(container, ctx) {
     const d = store.getDraft(id);
     d.rows = [];
     cardEl.querySelectorAll('.row').forEach((row, i) => {
+      const kInp = row.querySelector('[data-f=kg]');
+      const rInp = row.querySelector('[data-f=r]');
       d.rows[i] = {
-        kg: row.querySelector('[data-f=kg]').value,
-        r: row.querySelector('[data-f=r]').value,
-        ok: row.classList.contains('ok')
+        kg: kInp.value !== '' ? kInp.value : (kInp.dataset.prev ?? ''),
+        r: rInp.value !== '' ? rInp.value : (rInp.dataset.prev ?? ''),
+        ok: row.classList.contains('ok'),
+        dk: kInp.dataset.dirty === '1',
+        dr: rInp.dataset.dirty === '1'
       };
     });
     store.saveDraft();
   }
 
+  function refreshCardStatus(cardEl) {
+    const rows = [...cardEl.querySelectorAll('.row')];
+    let done = 0;
+    let foundNext = false;
+    rows.forEach(r => {
+      const isOk = r.classList.contains('ok');
+      if (isOk) {
+        done++;
+        r.classList.remove('next-up');
+      } else if (!foundNext) {
+        foundNext = true;
+        r.classList.add('next-up');
+      } else {
+        r.classList.remove('next-up');
+      }
+    });
+    const allDone = rows.length > 0 && done === rows.length;
+    cardEl.classList.toggle('ex-done', allDone);
+    const prog = cardEl.querySelector('[data-prog]');
+    if (prog) {
+      prog.classList.toggle('done', allDone);
+      prog.textContent = allDone ? 'Klaar ✓' : `${done}/${rows.length}`;
+    }
+    const s = getSessionProgress(curSplit);
+    const sc = container.querySelector('#sess-count');
+    const sf = container.querySelector('#sess-fill');
+    if (sc) sc.textContent = `${s.done} van ${s.total}`;
+    if (sf) sf.style.width = `${s.total > 0 ? Math.round((s.done / s.total) * 100) : 0}%`;
+  }
+
+  // Propagate waarde uit rij `fromIdx` naar alle volgende onafgevinkte en niet-handmatig gewijzigde rijen
+  function propagateDown(cardEl, fromIdx, field, val) {
+    if (val === '') return;
+    const rows = [...cardEl.querySelectorAll('.row')];
+    for (let j = fromIdx + 1; j < rows.length; j++) {
+      const nextRow = rows[j];
+      if (nextRow.classList.contains('ok')) continue;
+      const targetInp = nextRow.querySelector(`[data-f="${field}"]`);
+      if (targetInp && targetInp.dataset.dirty !== '1') {
+        targetInp.value = val;
+      }
+    }
+  }
+
+  // Direct leeg bij aantikken voor supersnelle overschrijving (en herstel bij leeg wegtikken)
+  listEl.addEventListener('focusin', ev => {
+    const inp = ev.target.closest('input[data-f]');
+    if (!inp) return;
+    inp.dataset.prev = inp.value;
+    if (!inp.dataset.origPh) inp.dataset.origPh = inp.placeholder;
+    if (inp.value !== '') {
+      inp.placeholder = inp.value;
+      inp.value = '';
+    }
+  });
+
+  listEl.addEventListener('focusout', ev => {
+    const inp = ev.target.closest('input[data-f]');
+    if (!inp) return;
+    if (inp.value.trim() === '' && inp.dataset.prev !== undefined) {
+      inp.value = inp.dataset.prev;
+    }
+    if (inp.dataset.origPh !== undefined) {
+      inp.placeholder = inp.dataset.origPh;
+    }
+    delete inp.dataset.prev;
+    const card = inp.closest('.ex');
+    if (card) snapCardRows(card);
+  });
+
+  // Live typen -> direct dupliceren naar volgende onafgevinkte sets
   listEl.addEventListener('input', ev => {
-    const inp = ev.target.closest('input');
+    const inp = ev.target.closest('input[data-f]');
     if (!inp) return;
     const card = inp.closest('.ex');
-    if (!card) return;
+    const row = inp.closest('.row');
+    if (!card || !row) return;
+    inp.dataset.dirty = '1';
+    const rowIdx = Number(row.dataset.i);
+    propagateDown(card, rowIdx, inp.dataset.f, inp.value.trim());
     snapCardRows(card);
+  });
+
+  // Enter / Gereed toetsenbord-flow: kg -> reps -> set afvinken
+  listEl.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter') return;
+    const inp = ev.target.closest('input[data-f]');
+    if (!inp) return;
+    ev.preventDefault();
+    const row = inp.closest('.row');
+    if (!row) return;
+    if (inp.dataset.f === 'kg') {
+      row.querySelector('[data-f=r]')?.focus();
+    } else if (inp.dataset.f === 'r') {
+      inp.blur();
+      const chk = row.querySelector('.chk');
+      if (chk && !row.classList.contains('ok')) chk.click();
+    }
   });
 
   listEl.addEventListener('click', ev => {
@@ -249,17 +371,53 @@ export function renderTrainingView(container, ctx) {
     const ex = store.getPlan(curSplit).find(x => x.id === id);
     if (!ex) return;
 
+    // 1-tik "Omhoog → X kg" toepassen op alle open sets
+    const upBtn = ev.target.closest('[data-apply-kg]');
+    if (upBtn) {
+      const targetKg = nl(Number(upBtn.dataset.applyKg));
+      card.querySelectorAll('.row:not(.ok) [data-f=kg]').forEach(inp => {
+        inp.value = targetKg;
+        inp.dataset.dirty = '1';
+      });
+      snapCardRows(card);
+      onToast(`${ex.n} ingesteld op ${targetKg} kg`);
+      return;
+    }
+
+    // Snelle -stap / +stap gewichtsknoppen voor open sets
+    const nudgeBtn = ev.target.closest('[data-nudge]');
+    if (nudgeBtn) {
+      const delta = Number(nudgeBtn.dataset.nudge);
+      const openInputs = [...card.querySelectorAll('.row:not(.ok) [data-f=kg]')];
+      if (!openInputs.length) {
+        onToast('Alle sets zijn al afgevinkt');
+        return;
+      }
+      const firstVal = num(openInputs[0].value) ?? (ex.kg ?? 0);
+      const nextVal = Math.max(0, Math.round((firstVal + delta) * 100) / 100);
+      const formatted = nl(nextVal);
+      openInputs.forEach(inp => {
+        inp.value = formatted;
+        inp.dataset.dirty = '1';
+      });
+      snapCardRows(card);
+      return;
+    }
+
     const actBtn = ev.target.closest('[data-a]');
     if (actBtn) {
       snapCardRows(card);
       const d = store.getDraft(id);
       const cnt = card.querySelectorAll('.row').length;
       if (actBtn.dataset.a === 'plus') {
+        // Neem waarden van laatste set mee naar de nieuwe set
+        const lastRow = d.rows[cnt - 1];
         d.n = cnt + 1;
+        if (lastRow) {
+          d.rows[cnt] = { kg: lastRow.kg, r: lastRow.r, ok: false };
+        }
         store.saveDraft();
         renderTrainingView(container, ctx);
-        const rInp = document.getElementById(`${id}-r-${cnt}`);
-        if (rInp) rInp.focus();
         return;
       }
       if (actBtn.dataset.a === 'min') {
@@ -281,18 +439,28 @@ export function renderTrainingView(container, ctx) {
     if (!chkBtn) return;
 
     const row = chkBtn.closest('.row');
+    const ki = row.querySelector('[data-f=kg]');
     const ri = row.querySelector('[data-f=r]');
     const on = !row.classList.contains('ok');
     if (on && !ri.value) ri.value = String(ex.lo);
 
     row.classList.toggle('ok', on);
     chkBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+
+    // Bij afvinken: dupliceer gewicht & reps door naar volgende open sets
+    if (on) {
+      const idx = Number(row.dataset.i);
+      propagateDown(card, idx, 'kg', ki.value.trim());
+      propagateDown(card, idx, 'r', ri.value.trim());
+    }
+
     snapCardRows(card);
     updateSaveButtonCount(curSplit);
+    refreshCardStatus(card);
 
-    // Check PR badge live
+    // Live PR badge
     const prs = store.getExercisePRs(id);
-    const kNum = num(row.querySelector('[data-f=kg]').value);
+    const kNum = num(ki.value);
     const rNum = num(ri.value);
     const isNewPR = on && prs && kNum > 0 && rNum > 0 && (
       kNum > prs.maxKg || calcE1RM(kNum, rNum) > prs.bestE1RM + 0.05
@@ -368,7 +536,6 @@ export function saveCurrentWorkout(curSplit, onToast) {
         if (r > 0) sets.push([kg ?? 0, Math.round(r)]);
       });
     } else {
-      // Fallback via draft als gebruiker vanuit andere tab opslaat
       const d = store.draft[e.id];
       if (d && Array.isArray(d.rows)) {
         d.rows.forEach(r => {

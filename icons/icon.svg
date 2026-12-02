@@ -1,9 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="128" fill="#F9F4F2"/>
-  <!-- Warm Headspace-inspired sun orb -->
-  <circle cx="256" cy="256" r="164" fill="#F47D31"/>
-  <!-- Soft playful smile / balance arc -->
-  <path d="M 190 278 Q 256 326 322 278" fill="none" stroke="#2B2928" stroke-width="18" stroke-linecap="round"/>
-  <circle cx="206" cy="228" r="14" fill="#2B2928"/>
-  <circle cx="306" cy="228" r="14" fill="#2B2928"/>
+  <!-- Warm Headspace orange background so it pops on iPhone home screen -->
+  <rect width="512" height="512" rx="118" fill="#F47D31"/>
+  <!-- Subtle warm sunlight glow -->
+  <circle cx="176" cy="148" r="180" fill="#FFC200" opacity="0.22"/>
+  <!-- Bold rounded dumbbell (diagonal 35deg for dynamic, iconic gym recognition) -->
+  <g transform="translate(256 256) rotate(-32)" fill="#FFFFFF">
+    <!-- Center bar -->
+    <rect x="-112" y="-18" width="224" height="36" rx="18"/>
+    <!-- Left inner plate -->
+    <rect x="-132" y="-76" width="44" height="152" rx="20"/>
+    <!-- Left outer plate -->
+    <rect x="-182" y="-54" width="38" height="108" rx="18" opacity="0.92"/>
+    <!-- Right inner plate -->
+    <rect x="88" y="-76" width="44" height="152" rx="20"/>
+    <!-- Right outer plate -->
+    <rect x="144" y="-54" width="38" height="108" rx="18" opacity="0.92"/>
+  </g>
 </svg>

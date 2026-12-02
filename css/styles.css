@@ -86,15 +86,19 @@ h2 { font-size: 18px; }
   align-items: center;
   gap: 10px;
 }
-.brand-orb {
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 35% 30%, #FFC200 0%, var(--acc) 68%);
+.brand-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--acc);
+  color: #fff;
+  display: grid;
+  place-items: center;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--acc) 35%, transparent);
   flex-shrink: 0;
   transition: background .25s;
 }
+.brand-badge svg { width: 22px; height: 22px; display: block; }
 .install-btn {
   border: 0;
   border-radius: 999px;
@@ -173,9 +177,24 @@ h2 { font-size: 18px; }
 }
 .hero-sub strong { color: var(--ink); }
 .hero-art {
-  width: 58px;
-  height: 58px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--acc) 26%, transparent));
+}
+.hero-art-bg { fill: var(--acc); transition: fill .25s; }
+.sess-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--acc) 16%, var(--card));
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.sess-fill {
+  height: 100%;
+  background: var(--ok);
+  border-radius: 999px;
+  transition: width .25s ease;
 }
 
 /* Weekstrip */
@@ -303,6 +322,44 @@ h2 { font-size: 18px; }
   align-items: center;
 }
 .prev b { color: var(--ink); }
+.ex.ex-done {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.exh-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ex-prog {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+  background: var(--card2);
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.ex-prog.done {
+  background: var(--okbg);
+  color: var(--ok);
+}
+.up-btn {
+  border: 0;
+  cursor: pointer;
+  transition: transform .12s, filter .15s;
+}
+.up-btn:active { transform: scale(.96); }
+.row.next-up .fld input {
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--line));
+  background: var(--card);
+}
+.row.next-up .sn { color: var(--acc); font-weight: 700; }
+.sbt-step {
+  min-width: 48px;
+  padding: 0 10px;
+  color: var(--acc);
+}
 .up {
   background: var(--okbg);
   color: var(--ok);
